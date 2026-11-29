@@ -177,6 +177,10 @@
                       "maxLength": 20000
                     },
                     "maxItems": 1000
+                  },
+                  "earlierAttempt": {
+                    "type": "boolean",
+                    "description": "true when this failure also failed the same way in an earlier attempt of this run (a re-run of failed jobs that failed again): counted once, the run listed once"
                   }
                 },
                 "required": [
@@ -188,7 +192,24 @@
                   "lastSeen",
                   "runIds"
                 ],
-                "additionalProperties": false
+                "additionalProperties": false,
+                "if": {
+                  "properties": {
+                    "earlierAttempt": {
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "earlierAttempt"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "verdict": {
+                      "const": "recurring"
+                    }
+                  }
+                }
               }
             ]
           },
@@ -493,6 +514,10 @@
                       "maxLength": 32
                     },
                     "maxItems": 1000
+                  },
+                  "earlierAttempt": {
+                    "type": "boolean",
+                    "description": "true when this failure also failed the same way in an earlier attempt of this run (a re-run of failed jobs that failed again): counted once, the run listed once"
                   }
                 },
                 "required": [
@@ -504,7 +529,24 @@
                   "lastSeen",
                   "runIds"
                 ],
-                "additionalProperties": false
+                "additionalProperties": false,
+                "if": {
+                  "properties": {
+                    "earlierAttempt": {
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "earlierAttempt"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "verdict": {
+                      "const": "recurring"
+                    }
+                  }
+                }
               }
             ]
           },

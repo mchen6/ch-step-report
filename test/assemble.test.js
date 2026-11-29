@@ -644,3 +644,44 @@ test('failed before any job ran needs no job named; its gaps are the history\'s'
   const gap = capped.indexOf('; a limit was reached');
   assert.ok(gap > 0 && !/limit/.test(capped.slice(0, gap)), capped);
 });
+
+// A failure that also failed the same way in an earlier attempt of this run
+// (a re-run of failed jobs that failed again): recurring, counted once and the
+// run listed once, and the summary says why (earlierAttempt).
+test('a history with earlierAttempt says so in the summary, after the commit, in both forms', () => {
+  const s = (history) => summaryOf(fixture().run, {...fixture().history, ...history});
+  // (count 1: seen in no other run, this run's own earlier attempt the repeat)
+  const self = {runId: '112', commit: 'f00ba1200000000000000000000000000000000f', createdAt: '2026-11-11T10:00:00Z'};
+  assert.strictEqual(s({count: 1, runIds: ['112'], firstSeen: self, lastSeen: self, earlierAttempt: true}),
+    "The triaged job's failing step (named in run.step) failed with a recurring signature, seen only in this run of the last 50 runs: once in an earlier attempt, and again now.");
+  assert.strictEqual(s({earlierAttempt: true}),
+    "The triaged job's failing step (named in run.step) failed with a recurring signature seen 4 times in the last 50 runs, first at a1b2c3d, and in an earlier attempt of this run.");
+  // (absent or false: as before)
+  assert.strictEqual(s({earlierAttempt: false}), s({}));
+  // (and within the 520 with every coverage clause: the worst case)
+  const coverage = {runsListed: 100, logsExpired: 5000, logsTruncated: 5000, logsUnavailable: Array.from({length: 50}, () => ({runId: '1', job: 'j'})), capHit: true, historyRebuilt: true};
+  for (const [count, needle] of [[1, ': once in an earlier attempt, and again now;'], [1000, ', and in an earlier attempt of this run;']]) {
+    // (with the most failed jobs the input takes, whose note comes first)
+    const failedJobs = Array.from({length: 1000}, (_, i) => ({name: `j${i}`, step: null, firstError: null}));
+    const worst = assembleReport({...fixture(), coverage, failedJobs, history: {...fixture().history, window: 100, count, runIds: Array.from({length: count}, (_, i) => String(i + 1)), earlierAttempt: true}});
+    assert.ok(worst.summary.length <= 520 && !worst.summary.includes('…') && worst.summary.includes(needle), `${worst.summary.length}: ${worst.summary}`);
+  }
+});
+
+test('the handler takes earlierAttempt as a boolean, on a recurring history only; the output carries it', async () => {
+  const f = fixture();
+  const Ajv = require('ajv/dist/2020');
+  const inputCheck = new Ajv({allowUnionTypes: true}).compile(require('../schema.json').reportService.assemble.input);
+  for (const bad of [{...f, history: {...f.history, earlierAttempt: 'yes'}}, {...f, history: {...f.history, verdict: 'flaky', earlierAttempt: true}},
+    {...f, history: {...f.history, verdict: 'new', count: 1, runIds: ['112'], earlierAttempt: true}}]) {
+    await assert.rejects(assemble(bad), (err) => err.code === 'INPUT_REJECTED', JSON.stringify(bad.history));
+    // (and the schema says the same: a caller checking it is not surprised)
+    assert.strictEqual(inputCheck(bad), false, JSON.stringify(bad.history));
+  }
+  const {output} = await assemble({...f, history: {...f.history, earlierAttempt: true}});
+  assert.strictEqual(output.history.earlierAttempt, true);
+  const Ajv2020 = require('ajv/dist/2020');
+  const schema = require('../schema.json').reportService.assemble;
+  assert.ok(new Ajv2020({allowUnionTypes: true}).compile(schema.output)(output));
+  assert.ok(new Ajv2020({allowUnionTypes: true}).compile(schema.input)({...f, history: {...f.history, earlierAttempt: true}}));
+});

@@ -1,9 +1,9 @@
 'use strict';
-// ch-step-report/reportService.assemble: {run, failedJobs, errors, history,
+// ch-step-report/reportService.assemble: {run, failedJobs, passedJobs, errors, history,
 // ownerHint, coverage} -> the result with its summary, in a fixed field order.
 const {assembleReport} = require('../../lib/report');
 
-const INPUT = ['run', 'failedJobs', 'errors', 'history', 'ownerHint', 'coverage'];
+const INPUT = ['run', 'failedJobs', 'passedJobs', 'errors', 'history', 'ownerHint', 'coverage'];
 const VERDICTS = ['new', 'flaky', 'recurring'];
 const isObject = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
 // Machine values are held to their shapes (the sixth medium on the P3 fix:
@@ -211,6 +211,14 @@ const isCoverage = (c) => isObject(c) && COUNTS.every((k) => Number.isInteger(c[
 const MAX_FAILED_JOBS = 1000;
 const isFailedJob = (j) => isObject(j) && Object.keys(j).length === 3 && typeof j.name === 'string'
   && (j.step === null || typeof j.step === 'string') && (j.firstError === null || typeof j.firstError === 'string');
+// The jobs that passed (optional): the attempt they were read at (a whole
+// number from 1, or null), how many passed in all, and at most 50 of their
+// names, each non-empty text, never more than the count. A name is checked,
+// cut and withheld as a failed job's is.
+const MAX_PASSED_NAMES = 50;
+const isPassedJobs = (p) => p === undefined || (isObject(p) && Object.keys(p).length === 3
+  && (p.attempt === null || (Number.isSafeInteger(p.attempt) && p.attempt >= 1)) && Number.isSafeInteger(p.count) && p.count >= 0
+  && Array.isArray(p.names) && p.names.length <= MAX_PASSED_NAMES && p.names.length <= p.count && p.names.every((n) => typeof n === 'string' && n !== ''));
 
 // Every text the triage result carries -- a failed job's name, step and
 // first error, the run's job, step, workflow and branch, each error line,
@@ -232,6 +240,7 @@ function withheld(input, check = unaddressed) {
   if (isObject(input.ownerHint) && Array.isArray(input.ownerHint.why)) out.ownerHint = {...input.ownerHint, why: input.ownerHint.why.map(check)};
   if (Array.isArray(input.errors)) out.errors = input.errors.map(check);
   if (Array.isArray(input.failedJobs)) out.failedJobs = input.failedJobs.map((j) => ({name: check(j.name), step: check(j.step), firstError: check(j.firstError)}));
+  if (isObject(input.passedJobs) && Array.isArray(input.passedJobs.names)) out.passedJobs = {...input.passedJobs, names: input.passedJobs.names.map(check)};
   if (isObject(input.coverage) && Array.isArray(input.coverage.logsUnavailable)) {
     out.coverage = {...input.coverage, logsUnavailable: input.coverage.logsUnavailable.map((u) => ({...u, job: check(u.job)}))};
   }
@@ -290,6 +299,7 @@ function bounded(input) {
   if (Array.isArray(input.failedJobs)) {
     out.failedJobs = input.failedJobs.map((j) => (isObject(j) ? {...j, name: cut(j.name, NAME_MAX), step: cut(j.step, NAME_MAX), firstError: cut(j.firstError, LINE_MAX)} : j));
   }
+  if (isObject(input.passedJobs) && Array.isArray(input.passedJobs.names)) out.passedJobs = {...input.passedJobs, names: input.passedJobs.names.map((n) => cut(n, NAME_MAX))};
   if (isObject(input.coverage) && Array.isArray(input.coverage.logsUnavailable)) {
     out.coverage = {...input.coverage, logsUnavailable: input.coverage.logsUnavailable.map((u) => (isObject(u) ? {...u, runId: cut(u.runId, ID_MAX), job: cut(u.job, NAME_MAX)} : u))};
   }
@@ -301,11 +311,12 @@ module.exports = async (input, ctx) => {
     && isObject(input.run) && typeof input.run.job === 'string' && (input.run.step === null || typeof input.run.step === 'string')
     && typeof input.run.id === 'string' && DIGITS.test(input.run.id) && typeof input.run.commit === 'string' && HEX.test(input.run.commit)
     && isFailedJobs(input.failedJobs)
+    && isPassedJobs(input.passedJobs)
     && Array.isArray(input.errors) && input.errors.every((e) => typeof e === 'string')
     && isHistory(input.history)
     && isHint(input.ownerHint)
     && isCoverage(input.coverage);
-  if (!ok) throw ctx.error('INPUT_REJECTED', 'expected {run, failedJobs?: {name, step, firstError}[], errors: string[], history|null, ownerHint|null, coverage with logsTruncated and logsUnavailable} in the triage result\'s shapes');
+  if (!ok) throw ctx.error('INPUT_REJECTED', 'expected {run, failedJobs?: {name, step, firstError}[], passedJobs?: {attempt, count, names}, errors: string[], history|null, ownerHint|null, coverage with logsTruncated and logsUnavailable} in the triage result\'s shapes');
   return {output: assembleReport(withheld(bounded(withheld(input)), cutOnly))};
 };
 

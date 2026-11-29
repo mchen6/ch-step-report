@@ -51,7 +51,7 @@ test('the summary counts the runs that were in the window, not the window asked 
 
 test('assemble keeps field order', () => {
   const out = assembleReport(fixture());
-  assert.deepStrictEqual(Object.keys(out), ['summary', 'run', 'failed_jobs', 'errors', 'history', 'owner_hint', 'coverage']);
+  assert.deepStrictEqual(Object.keys(out), ['summary', 'run', 'failed_jobs', 'passed_jobs', 'errors', 'history', 'owner_hint', 'coverage']);
   assert.deepStrictEqual(Object.keys(out.run), ['id', 'url', 'branch', 'commit', 'workflow', 'job', 'step']);
   assert.deepStrictEqual(Object.keys(out.history), ['signature', 'count', 'window', 'verdict', 'firstSeen', 'lastSeen', 'runIds']);
   assert.deepStrictEqual(Object.keys(out.coverage), ['runsListed', 'failedRuns', 'logsFetched', 'logsExpired', 'logsTruncated', 'logsUnavailable', 'cacheHits', 'capHit', 'historyRebuilt']);
@@ -684,4 +684,42 @@ test('the handler takes earlierAttempt as a boolean, on a recurring history only
   const schema = require('../schema.json').reportService.assemble;
   assert.ok(new Ajv2020({allowUnionTypes: true}).compile(schema.output)(output));
   assert.ok(new Ajv2020({allowUnionTypes: true}).compile(schema.input)({...f, history: {...f.history, earlierAttempt: true}}));
+});
+
+// The jobs that passed, by name (passedJobs, optional): an answer can say which legs passed. The scored batch's two runs,
+// their jobs as its criteria name them: walter201230/Python 33770867053 (run (3.12) passed) and exo-explore/exo
+// 46102567344 (the macos-26 and ubuntu-latest legs passed).
+const WALTER = {attempt: 1, count: 1, names: ['run (3.12)']};
+const EXO = {attempt: 1, count: 2, names: ['Cluster scenarios (macos-26)', 'Cluster scenarios (ubuntu-latest)']};
+test('passed_jobs follows failed_jobs: the attempt, how many passed and their names, as given; null when not given', () => {
+  assert.deepStrictEqual(assembleReport({...fixture(), failedJobs: JOBS, passedJobs: WALTER}).passed_jobs, WALTER);
+  assert.deepStrictEqual(assembleReport({...fixture(), passedJobs: EXO}).passed_jobs, EXO);
+  assert.deepStrictEqual(assembleReport({...fixture(), passedJobs: {attempt: null, count: 0, names: []}}).passed_jobs, {attempt: null, count: 0, names: []});
+  assert.strictEqual(assembleReport(fixture()).passed_jobs, null, 'not given: not known');
+  assert.strictEqual(assembleReport({...fixture(), passedJobs: WALTER}).summary, assembleReport(fixture()).summary, 'the summary is unchanged');
+});
+
+test('the handler cuts a passed name as a failed one (200), withholds one holding an address, and refuses a wrong shape', async () => {
+  const f = fixture();
+  const {output} = await assemble({...f, passedJobs: {attempt: 2, count: 3, names: ['x'.repeat(300), 'ci ops@example.invalid', 'lint']}});
+  assert.deepStrictEqual(output.passed_jobs, {attempt: 2, count: 3, names: [`${'x'.repeat(199)}…`, handler.WITHHELD, 'lint']});
+  const invalid = (err) => err.code === 'INPUT_REJECTED';
+  for (const passedJobs of ['x', null, {count: 1, names: ['a']}, {attempt: 0, count: 1, names: ['a']}, {attempt: 1, count: -1, names: []},
+    {attempt: 1, count: 1, names: ['a', 'b']}, {attempt: 1, count: 1, names: [7]}, {attempt: 1, count: 1, names: ['']}, {attempt: 1.5, count: 1, names: ['a']},
+    {attempt: 1, count: 51, names: Array.from({length: 51}, (_, i) => `j${i}`)}, {attempt: 1, count: 1, names: ['a'], extra: 1}]) {
+    await assert.rejects(assemble({...f, passedJobs}), invalid, JSON.stringify(passedJobs).slice(0, 80));
+  }
+});
+
+test('the schemas take passedJobs and give passed_jobs, given or not', () => {
+  const Ajv2020 = require('ajv/dist/2020');
+  const schema = require('../schema.json').reportService.assemble;
+  const ajv = new Ajv2020({allowUnionTypes: true});
+  const many = {attempt: 1, count: 70, names: Array.from({length: 50}, (_, i) => `leg ${i}`)};
+  for (const passedJobs of [WALTER, EXO, many, {attempt: null, count: 0, names: []}]) {
+    assert.ok(ajv.validate(schema.input, {...fixture(), passedJobs}), JSON.stringify(ajv.errors));
+    assert.ok(ajv.validate(schema.output, assembleReport({...fixture(), passedJobs})), JSON.stringify(ajv.errors));
+  }
+  assert.ok(ajv.validate(schema.output, assembleReport(fixture())), JSON.stringify(ajv.errors));
+  assert.ok(!ajv.validate(schema.input, {...fixture(), passedJobs: {...WALTER, extra: 1}}), 'nothing else in passedJobs');
 });

@@ -87,6 +87,38 @@
               "additionalProperties": false
             }
           },
+          "passedJobs": {
+            "title": "the run's jobs that passed: the attempt they were read at (or null), how many passed in all, and the first 50 names",
+            "type": "object",
+            "properties": {
+              "attempt": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "names": {
+                "type": "array",
+                "maxItems": 50,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 20000
+                }
+              }
+            },
+            "required": [
+              "attempt",
+              "count",
+              "names"
+            ],
+            "additionalProperties": false
+          },
           "errors": {
             "title": "the few error lines, redacted",
             "type": "array",
@@ -424,6 +456,45 @@
               }
             ]
           },
+          "passed_jobs": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "title": "the run's jobs that passed, by name (the first 50), how many passed in all, and the run's attempt they were read at; null when not known. A job that was skipped or cancelled is in neither list.",
+                "type": "object",
+                "properties": {
+                  "attempt": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1
+                  },
+                  "count": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "names": {
+                    "type": "array",
+                    "maxItems": 50,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    }
+                  }
+                },
+                "required": [
+                  "attempt",
+                  "count",
+                  "names"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
           "errors": {
             "title": "the few error lines, redacted",
             "type": "array",
@@ -662,6 +733,7 @@
           "summary",
           "run",
           "failed_jobs",
+          "passed_jobs",
           "errors",
           "history",
           "owner_hint",

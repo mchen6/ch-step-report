@@ -136,19 +136,20 @@ test('a coverage from before 0.2.0 assembles, with no unavailable logs, rather t
   assert.deepStrictEqual(assembleReport({...f, coverage: old}).coverage.logsUnavailable, []);
 });
 
-// The scenario's cache rebuilds when ch-step-failure-signature's algorithm
-// changed (reviewer, 2026-11-12): the result says so, in coverage and in the
-// summary, so a "new" verdict right after an upgrade is read as such.
+// The scenario's cache rebuilds when the cached history is out of date (the
+// failure signature's algorithm changed, or another cause the scenario
+// finds): the result says so, in coverage and in the summary, so a "new"
+// verdict right after a rebuild is read as such.
 test('a rebuilt history is in coverage and the summary; absent, it is false and silent', () => {
   const f = fixture();
   const rebuilt = assembleReport({...f, coverage: {...f.coverage, historyRebuilt: true}});
   assert.strictEqual(rebuilt.coverage.historyRebuilt, true);
-  assert.strictEqual(rebuilt.summary, "The triaged job's failing step (named in run.step) failed with a recurring signature seen 4 times in the last 50 runs, first at a1b2c3d; 1 log expired; history rebuilt (the failure signature changed)." + NOTE);
+  assert.strictEqual(rebuilt.summary, "The triaged job's failing step (named in run.step) failed with a recurring signature seen 4 times in the last 50 runs, first at a1b2c3d; 1 log expired; history rebuilt (the cached history was out of date)." + NOTE);
   const plain = assembleReport(f);
   assert.strictEqual(plain.coverage.historyRebuilt, false);
   assert.doesNotMatch(plain.summary, /rebuilt/);
   const none = assembleReport({...f, coverage: {...f.coverage, logsExpired: 0, historyRebuilt: true}});
-  assert.strictEqual(none.summary, "The triaged job's failing step (named in run.step) failed with a recurring signature seen 4 times in the last 50 runs, first at a1b2c3d; history rebuilt (the failure signature changed)." + NOTE);
+  assert.strictEqual(none.summary, "The triaged job's failing step (named in run.step) failed with a recurring signature seen 4 times in the last 50 runs, first at a1b2c3d; history rebuilt (the cached history was out of date)." + NOTE);
 });
 
 test('the handler takes historyRebuilt as a boolean and refuses anything else', async () => {

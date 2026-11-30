@@ -303,7 +303,7 @@
                 "type": "boolean"
               },
               "historyRebuilt": {
-                "title": "the cache was rebuilt: the failure signature's algorithm changed",
+                "title": "the cache was rebuilt: the cached history was out of date",
                 "type": "boolean"
               }
             },
@@ -640,7 +640,7 @@
                 "type": "boolean"
               },
               "historyRebuilt": {
-                "title": "the cache was rebuilt: the failure signature's algorithm changed",
+                "title": "the cache was rebuilt: the cached history was out of date",
                 "type": "boolean"
               }
             },

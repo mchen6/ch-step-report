@@ -51,7 +51,8 @@ test('the summary counts the runs that were in the window, not the window asked 
 
 test('assemble keeps field order', () => {
   const out = assembleReport(fixture());
-  assert.deepStrictEqual(Object.keys(out), ['summary', 'run', 'failed_jobs', 'passed_jobs', 'errors', 'history', 'owner_hint', 'coverage']);
+  // (passed_jobs only when its input carries passedJobs: a caller that sends none gets the answer it always had)
+  assert.deepStrictEqual(Object.keys(out), ['summary', 'run', 'failed_jobs', 'errors', 'history', 'owner_hint', 'coverage']);
   assert.deepStrictEqual(Object.keys(out.run), ['id', 'url', 'branch', 'commit', 'workflow', 'job', 'step']);
   assert.deepStrictEqual(Object.keys(out.history), ['signature', 'count', 'window', 'verdict', 'firstSeen', 'lastSeen', 'runIds']);
   assert.deepStrictEqual(Object.keys(out.coverage), ['runsListed', 'failedRuns', 'logsFetched', 'logsExpired', 'logsTruncated', 'logsUnavailable', 'cacheHits', 'capHit', 'historyRebuilt']);
@@ -733,11 +734,13 @@ test('the handler takes earlierAttempt as a boolean, with a new verdict or a rec
 // 46102567344 (the macos-26 and ubuntu-latest legs passed).
 const WALTER = {attempt: 1, count: 1, names: ['run (3.12)']};
 const EXO = {attempt: 1, count: 2, names: ['Cluster scenarios (macos-26)', 'Cluster scenarios (ubuntu-latest)']};
-test('passed_jobs follows failed_jobs: the attempt, how many passed and their names, as given; null when not given', () => {
+test('passed_jobs follows failed_jobs when passedJobs is given: the attempt, how many passed and their names, as given; not there when not given', () => {
   assert.deepStrictEqual(assembleReport({...fixture(), failedJobs: JOBS, passedJobs: WALTER}).passed_jobs, WALTER);
   assert.deepStrictEqual(assembleReport({...fixture(), passedJobs: EXO}).passed_jobs, EXO);
   assert.deepStrictEqual(assembleReport({...fixture(), passedJobs: {attempt: null, count: 0, names: []}}).passed_jobs, {attempt: null, count: 0, names: []});
-  assert.strictEqual(assembleReport(fixture()).passed_jobs, null, 'not given: not known');
+  assert.ok(!('passed_jobs' in assembleReport(fixture())), 'not given: not there, so a caller that never sends it keeps its answer\'s shape');
+  const given = Object.keys(assembleReport({...fixture(), passedJobs: WALTER}));
+  assert.deepStrictEqual(given, ['summary', 'run', 'failed_jobs', 'passed_jobs', 'errors', 'history', 'owner_hint', 'coverage']);
   assert.strictEqual(assembleReport({...fixture(), passedJobs: WALTER}).summary, assembleReport(fixture()).summary, 'the summary is unchanged');
 });
 

@@ -110,11 +110,14 @@
                   },
                   "count": {
                     "type": "integer",
-                    "minimum": 1
+                    "minimum": 1,
+                    "maximum": 100,
+                    "title": "at most the window"
                   },
                   "window": {
                     "type": "integer",
-                    "minimum": 1
+                    "minimum": 1,
+                    "maximum": 100
                   },
                   "verdict": {
                     "type": "string",
@@ -176,7 +179,11 @@
                       "type": "string",
                       "maxLength": 20000
                     },
-                    "maxItems": 1000
+                    "maxItems": 100
+                  },
+                  "earlierAttempt": {
+                    "type": "boolean",
+                    "title": "true when this failure also failed the same way in an earlier attempt of this run (a re-run of failed jobs that failed again): counted once, the run listed once"
                   }
                 },
                 "required": [
@@ -188,7 +195,38 @@
                   "lastSeen",
                   "runIds"
                 ],
-                "additionalProperties": false
+                "additionalProperties": false,
+                "if": {
+                  "properties": {
+                    "earlierAttempt": {
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "earlierAttempt"
+                  ]
+                },
+                "then": {
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "verdict": {
+                          "const": "new"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "verdict": {
+                          "const": "recurring"
+                        },
+                        "count": {
+                          "minimum": 2
+                        }
+                      }
+                    }
+                  ]
+                }
               }
             ]
           },
@@ -426,11 +464,14 @@
                   },
                   "count": {
                     "type": "integer",
-                    "minimum": 1
+                    "minimum": 1,
+                    "maximum": 100,
+                    "title": "at most the window"
                   },
                   "window": {
                     "type": "integer",
-                    "minimum": 1
+                    "minimum": 1,
+                    "maximum": 100
                   },
                   "verdict": {
                     "type": "string",
@@ -492,7 +533,11 @@
                       "type": "string",
                       "maxLength": 32
                     },
-                    "maxItems": 1000
+                    "maxItems": 100
+                  },
+                  "earlierAttempt": {
+                    "type": "boolean",
+                    "title": "true when this failure also failed the same way in an earlier attempt of this run (a re-run of failed jobs that failed again): counted once, the run listed once"
                   }
                 },
                 "required": [
@@ -504,7 +549,38 @@
                   "lastSeen",
                   "runIds"
                 ],
-                "additionalProperties": false
+                "additionalProperties": false,
+                "if": {
+                  "properties": {
+                    "earlierAttempt": {
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "earlierAttempt"
+                  ]
+                },
+                "then": {
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "verdict": {
+                          "const": "new"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "verdict": {
+                          "const": "recurring"
+                        },
+                        "count": {
+                          "minimum": 2
+                        }
+                      }
+                    }
+                  ]
+                }
               }
             ]
           },

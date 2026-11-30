@@ -645,3 +645,85 @@ test('failed before any job ran needs no job named; its gaps are the history\'s'
   const gap = capped.indexOf('; a limit was reached');
   assert.ok(gap > 0 && !/limit/.test(capped.slice(0, gap)), capped);
 });
+
+// A failure that also failed the same way in an earlier attempt of this run
+// (a re-run of failed jobs that failed again): the verdict counts runs, so it
+// is new when no other run failed so, or recurring when others did, and the
+// summary says it also failed in an earlier attempt (earlierAttempt).
+const NEW_EARLIER = '; it also failed the same way in an earlier attempt of this run, so a re-run didn\'t clear it';
+test('earlierAttempt, with a new or a recurring verdict, is said in the summary; under a limit, no "seen only in this run"', () => {
+  const s = (history, coverage) => summaryOf(fixture().run, {...fixture().history, ...history}, coverage);
+  const self = {runId: '112', commit: 'f00ba1200000000000000000000000000000000f', createdAt: '2026-11-11T10:00:00Z'};
+  const fresh = {verdict: 'new', count: 1, runIds: ['112'], firstSeen: self, lastSeen: self, earlierAttempt: true};
+  assert.strictEqual(s(fresh),
+    "The triaged job's failing step (named in run.step) failed with a new signature, seen only in this run of the last 50 runs" + NEW_EARLIER + '.');
+  assert.strictEqual(s(fresh, {capHit: true}),
+    "The triaged job's failing step (named in run.step) failed with a signature not seen in any other run whose log was read, of the last 50 runs" + NEW_EARLIER + '; a limit was reached, so some logs or job lists were not read.');
+  assert.strictEqual(s({earlierAttempt: true}),
+    "The triaged job's failing step (named in run.step) failed with a recurring signature seen 4 times in the last 50 runs, first at a1b2c3d, and in an earlier attempt of this run.");
+  // (absent or false: as before)
+  assert.strictEqual(s({earlierAttempt: false}), s({}));
+  assert.strictEqual(s({...fresh, earlierAttempt: false}), s({...fresh, earlierAttempt: undefined}));
+});
+
+test('the worst case, every count at its maximum and every clause in, fits the 520 whole: the sentence ends as written', () => {
+  // (log counts past 999 are written 999+: the pack's cache hits count too, so they have no maximum)
+  const coverage = {...fixture().coverage, runsListed: 100, logsExpired: 4950, logsTruncated: 4950, logsUnavailable: Array.from({length: 50}, () => ({runId: '1', job: 'j'})), capHit: true, historyRebuilt: true};
+  const failedJobs = Array.from({length: 1000}, (_, i) => ({name: `j${i}`, step: null, firstError: null}));
+  const self = {runId: '112', commit: 'f00ba1200000000000000000000000000000000f', createdAt: '2026-11-11T10:00:00Z'};
+  for (const history of [{verdict: 'new', count: 1, runIds: ['112'], firstSeen: self, lastSeen: self, earlierAttempt: true},
+    {verdict: 'recurring', count: 100, runIds: Array.from({length: 100}, (_, i) => String(i + 1)), earlierAttempt: true},
+    {verdict: 'flaky', count: 100, runIds: Array.from({length: 100}, (_, i) => String(i + 1))}]) {
+    const worst = assembleReport({...fixture(), coverage, failedJobs, history: {...fixture().history, window: 100, ...history}});
+    assert.ok(worst.summary.endsWith(`; history rebuilt (the cached history was out of date). ${SUMMARY_NOTE}`) && !worst.summary.includes('\u2026'),
+      `${history.verdict} ${worst.summary.length}: ${worst.summary}`);
+    // (a new verdict's earlier attempt, where the full clause does not fit: the short one, keeping that a re-run didn't clear it)
+    if (history.verdict === 'new') assert.ok(worst.summary.includes(', of the last 100 runs; a re-run failed the same way; ') && !worst.summary.includes(NEW_EARLIER), worst.summary);
+    assert.ok(worst.summary.includes('; 999+ logs expired, 999+ truncated, 50 unavailable;'), worst.summary);
+    // (and it is a shape the handler takes)
+    const takes = new (require('ajv/dist/2020'))({allowUnionTypes: true}).compile(require('../schema.json').reportService.assemble.input);
+    assert.ok(takes({...fixture(), coverage, failedJobs, history: {...fixture().history, window: 100, ...history}}), `${history.verdict}: ${JSON.stringify(takes.errors)}`);
+  }
+  // (where it fits, the full clause: the short one only in the worst case)
+  const fits = assembleReport({...fixture(), coverage: {...coverage, logsUnavailable: [], historyRebuilt: false}, failedJobs: [],
+    history: {...fixture().history, window: 100, verdict: 'new', count: 1, runIds: ['112'], firstSeen: self, lastSeen: self, earlierAttempt: true}});
+  assert.ok(fits.summary.includes(NEW_EARLIER) && !fits.summary.includes('a re-run failed the same way'), fits.summary);
+});
+
+test('a count past the window is refused by the handler: never "seen 1000 times in the last 100 runs"', async () => {
+  const f = fixture();
+  await assert.rejects(assemble({...f, history: {...f.history, window: 10, count: 11, runIds: Array.from({length: 11}, (_, i) => String(i + 1))}}), (err) => err.code === 'INPUT_REJECTED');
+  // (the schema refuses a count past 100, the window's most)
+  const takes = new (require('ajv/dist/2020'))({allowUnionTypes: true}).compile(require('../schema.json').reportService.assemble.input);
+  assert.strictEqual(takes({...f, history: {...f.history, window: 100, count: 101, runIds: Array.from({length: 101}, (_, i) => String(i + 1))}}), false);
+  // (the window said is never fewer runs than the count: 40 seen, 12 listed)
+  const said = await assemble({...f, history: {...f.history, window: 100, count: 40, runIds: Array.from({length: 40}, (_, i) => String(i + 1))}, coverage: {...f.coverage, runsListed: 12}});
+  assert.ok(said.output.summary.includes('seen 40 times in the last 40 runs'), said.output.summary);
+  // (a log count has no maximum: past 999 the summary writes 999+, the field the number)
+  const {output} = await assemble({...f, coverage: {...f.coverage, logsExpired: 4950}});
+  assert.strictEqual(output.coverage.logsExpired, 4950);
+  assert.ok(output.summary.includes('999+ logs expired'), output.summary);
+});
+
+test('the handler takes earlierAttempt as a boolean, with a new verdict or a recurring one of 2 runs or more; the window at most 100; the output carries it', async () => {
+  const f = fixture();
+  const Ajv2020 = require('ajv/dist/2020');
+  const schema = require('../schema.json').reportService.assemble;
+  const inputCheck = new Ajv2020({allowUnionTypes: true}).compile(schema.input);
+  const outputCheck = new Ajv2020({allowUnionTypes: true}).compile(schema.output);
+  const self = {runId: '112', commit: 'f00ba1200000000000000000000000000000000f', createdAt: '2026-11-11T10:00:00Z'};
+  for (const bad of [{...f, history: {...f.history, earlierAttempt: 'yes'}}, {...f, history: {...f.history, verdict: 'flaky', earlierAttempt: true}},
+    {...f, history: {...f.history, verdict: 'recurring', count: 1, runIds: ['112'], earlierAttempt: true}},
+    {...f, history: {...f.history, window: 101}}]) {
+    await assert.rejects(assemble(bad), (err) => err.code === 'INPUT_REJECTED', JSON.stringify([bad.history, bad.coverage]));
+    // (and the schema says the same: a caller checking it is not surprised)
+    assert.strictEqual(inputCheck(bad), false, JSON.stringify([bad.history, bad.coverage]));
+  }
+  for (const history of [{...f.history, earlierAttempt: true}, {...f.history, verdict: 'new', count: 1, runIds: ['112'], firstSeen: self, lastSeen: self, earlierAttempt: true}]) {
+    const good = {...f, history};
+    assert.ok(inputCheck(good), JSON.stringify(inputCheck.errors));
+    const {output} = await assemble(good);
+    assert.strictEqual(output.history.earlierAttempt, true);
+    assert.ok(outputCheck(output), JSON.stringify(outputCheck.errors));
+  }
+});

@@ -14,9 +14,14 @@ const HEX = /^[0-9a-f]+$/;
 const TIME = /^\d{4}-\d\d-\d\dT[0-9:.]+(?:Z|[+-]\d\d:\d\d)$/;
 const isSeen = (s) => isObject(s) && typeof s.commit === 'string' && HEX.test(s.commit) && typeof s.runId === 'string' && DIGITS.test(s.runId)
   && typeof s.createdAt === 'string' && TIME.test(s.createdAt);
-const isHistory = (h) => h === null || (isObject(h) && Number.isInteger(h.count) && h.count >= 1 && Number.isInteger(h.window) && h.window >= 1
+// (the pack's window is at most 100)
+const MAX_WINDOW = 100;
+const isHistory = (h) => h === null || (isObject(h) && Number.isInteger(h.count) && h.count >= 1 && Number.isInteger(h.window) && h.window >= 1 && h.window <= MAX_WINDOW && h.count <= h.window
   && VERDICTS.includes(h.verdict) && isSeen(h.firstSeen) && isSeen(h.lastSeen)
-  && Array.isArray(h.runIds) && h.runIds.length === h.count && h.runIds.every((r) => typeof r === 'string' && DIGITS.test(r)) && (h.verdict !== 'new' || h.count === 1));
+  && Array.isArray(h.runIds) && h.runIds.length === h.count && h.runIds.every((r) => typeof r === 'string' && DIGITS.test(r)) && (h.verdict !== 'new' || h.count === 1)
+  // (a boolean, true only with a new or a recurring verdict: a failure that also failed the same way in an earlier attempt of this run)
+  // (recurring means more than one run: so with an earlier attempt, a count of 2 at least)
+  && (h.earlierAttempt === undefined || h.earlierAttempt === false || (h.earlierAttempt === true && (h.verdict === 'new' || (h.verdict === 'recurring' && h.count >= 2)))));
 // A login's exact shape is ch-step-owner-hint's to check; this step keeps
 // only the guarantee that matters at its boundary: no e-mail address and no
 // display name ('@' or whitespace) can reach the report.

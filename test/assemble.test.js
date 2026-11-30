@@ -694,9 +694,9 @@ test('the worst case, every count at its maximum and every clause in, fits the 5
 test('a count past the window is refused by the handler: never "seen 1000 times in the last 100 runs"', async () => {
   const f = fixture();
   await assert.rejects(assemble({...f, history: {...f.history, window: 10, count: 11, runIds: Array.from({length: 11}, (_, i) => String(i + 1))}}), (err) => err.code === 'INPUT_REJECTED');
-  // (the schema refuses a count past 100, the window's most)
+  // (the schema refuses a count past 300, the window's most)
   const takes = new (require('ajv/dist/2020'))({allowUnionTypes: true}).compile(require('../schema.json').reportService.assemble.input);
-  assert.strictEqual(takes({...f, history: {...f.history, window: 100, count: 101, runIds: Array.from({length: 101}, (_, i) => String(i + 1))}}), false);
+  assert.strictEqual(takes({...f, history: {...f.history, window: 300, count: 301, runIds: Array.from({length: 301}, (_, i) => String(i + 1))}}), false);
   // (the window said is never fewer runs than the count: 40 seen, 12 listed)
   const said = await assemble({...f, history: {...f.history, window: 100, count: 40, runIds: Array.from({length: 40}, (_, i) => String(i + 1))}, coverage: {...f.coverage, runsListed: 12}});
   assert.ok(said.output.summary.includes('seen 40 times in the last 40 runs'), said.output.summary);
@@ -706,7 +706,7 @@ test('a count past the window is refused by the handler: never "seen 1000 times 
   assert.ok(output.summary.includes('999+ logs expired'), output.summary);
 });
 
-test('the handler takes earlierAttempt as a boolean, with a new verdict or a recurring one of 2 runs or more; the window at most 100; the output carries it', async () => {
+test('the handler takes earlierAttempt as a boolean, with a new verdict or a recurring one of 2 runs or more; the window at most 300; the output carries it', async () => {
   const f = fixture();
   const Ajv2020 = require('ajv/dist/2020');
   const schema = require('../schema.json').reportService.assemble;
@@ -715,7 +715,7 @@ test('the handler takes earlierAttempt as a boolean, with a new verdict or a rec
   const self = {runId: '112', commit: 'f00ba1200000000000000000000000000000000f', createdAt: '2026-11-11T10:00:00Z'};
   for (const bad of [{...f, history: {...f.history, earlierAttempt: 'yes'}}, {...f, history: {...f.history, verdict: 'flaky', earlierAttempt: true}},
     {...f, history: {...f.history, verdict: 'recurring', count: 1, runIds: ['112'], earlierAttempt: true}},
-    {...f, history: {...f.history, window: 101}}]) {
+    {...f, history: {...f.history, window: 301}}]) {
     await assert.rejects(assemble(bad), (err) => err.code === 'INPUT_REJECTED', JSON.stringify([bad.history, bad.coverage]));
     // (and the schema says the same: a caller checking it is not surprised)
     assert.strictEqual(inputCheck(bad), false, JSON.stringify([bad.history, bad.coverage]));
@@ -767,4 +767,18 @@ test('the schemas take passedJobs and give passed_jobs, given or not', () => {
   }
   assert.ok(ajv.validate(schema.output, assembleReport(fixture())), JSON.stringify(ajv.errors));
   assert.ok(!ajv.validate(schema.input, {...fixture(), passedJobs: {...WALTER, extra: 1}}), 'nothing else in passedJobs');
+});
+
+// A window of up to 300 runs (the pack lists them in up to three pages of 100): a history counted over 300, which
+// the old bound (100) refused, is taken, and said over its own window
+test('a history over a window of 300 runs, seen in 250 of them, is taken and said', async () => {
+  const f = fixture();
+  const Ajv2020 = require('ajv/dist/2020');
+  const schema = require('../schema.json').reportService.assemble;
+  const history = {...f.history, verdict: 'recurring', window: 300, count: 250, runIds: Array.from({length: 250}, (_, i) => String(i + 1))};
+  const input = {...f, history, coverage: {...f.coverage, runsListed: 300}};
+  assert.ok(new Ajv2020({allowUnionTypes: true}).compile(schema.input)(input));
+  const {output} = await assemble(input);
+  assert.ok(output.summary.includes('seen 250 times in the last 300 runs'), output.summary);
+  assert.ok(new Ajv2020({allowUnionTypes: true}).compile(schema.output)(output));
 });

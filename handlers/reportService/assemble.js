@@ -16,11 +16,12 @@ const isSeen = (s) => isObject(s) && typeof s.commit === 'string' && HEX.test(s.
   && typeof s.createdAt === 'string' && TIME.test(s.createdAt);
 // (the pack's window is at most 100)
 const MAX_WINDOW = 100;
-const isHistory = (h) => h === null || (isObject(h) && Number.isInteger(h.count) && h.count >= 1 && Number.isInteger(h.window) && h.window >= 1 && h.window <= MAX_WINDOW
+const isHistory = (h) => h === null || (isObject(h) && Number.isInteger(h.count) && h.count >= 1 && Number.isInteger(h.window) && h.window >= 1 && h.window <= MAX_WINDOW && h.count <= h.window
   && VERDICTS.includes(h.verdict) && isSeen(h.firstSeen) && isSeen(h.lastSeen)
   && Array.isArray(h.runIds) && h.runIds.length === h.count && h.runIds.every((r) => typeof r === 'string' && DIGITS.test(r)) && (h.verdict !== 'new' || h.count === 1)
   // (a boolean, true only with a new or a recurring verdict: a failure that also failed the same way in an earlier attempt of this run)
-  && (h.earlierAttempt === undefined || h.earlierAttempt === false || (h.earlierAttempt === true && (h.verdict === 'new' || h.verdict === 'recurring'))));
+  // (recurring means more than one run: so with an earlier attempt, a count of 2 at least)
+  && (h.earlierAttempt === undefined || h.earlierAttempt === false || (h.earlierAttempt === true && (h.verdict === 'new' || (h.verdict === 'recurring' && h.count >= 2)))));
 // A login's exact shape is ch-step-owner-hint's to check; this step keeps
 // only the guarantee that matters at its boundary: no e-mail address and no
 // display name ('@' or whitespace) can reach the report.
@@ -30,9 +31,6 @@ const NOT_A_NAME_OR_ADDRESS = /^[^@\s]+$/;
 // address is withheld, below).
 const COUNTS = ['runsListed', 'failedRuns', 'logsFetched', 'logsExpired', 'logsTruncated', 'cacheHits'];
 const MAX_UNAVAILABLE = 50;
-// (the counts the summary writes, bounded so its worst case fits the 520
-// whole: the pack's window is at most 100, and its logs per call at most 50)
-const COUNT_MAX = {logsExpired: 1000, logsTruncated: 1000};
 // Whether `text` holds an e-mail address: a run of non-space, non-@
 // characters, an @, and a run holding a dot with a character on either side
 // of it -- broad on purpose: ch-step-redact masks addresses upstream, so one
@@ -205,7 +203,7 @@ function hasAddress(input) {
   return false;
 }
 const ADDRESS = {test: hasAddress};
-const isCoverage = (c) => isObject(c) && COUNTS.every((k) => Number.isInteger(c[k]) && c[k] >= 0 && (COUNT_MAX[k] === undefined || c[k] <= COUNT_MAX[k])) && typeof c.capHit === 'boolean'
+const isCoverage = (c) => isObject(c) && COUNTS.every((k) => Number.isInteger(c[k]) && c[k] >= 0) && typeof c.capHit === 'boolean'
   && (c.historyRebuilt === undefined || typeof c.historyRebuilt === 'boolean')
   && Array.isArray(c.logsUnavailable) && c.logsUnavailable.length <= MAX_UNAVAILABLE
   && c.logsUnavailable.every((u) => isObject(u) && typeof u.runId === 'string' && DIGITS.test(u.runId) && typeof u.job === 'string');

@@ -205,14 +205,25 @@
                   ]
                 },
                 "then": {
-                  "properties": {
-                    "verdict": {
-                      "enum": [
-                        "new",
-                        "recurring"
-                      ]
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "verdict": {
+                          "const": "new"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "verdict": {
+                          "const": "recurring"
+                        },
+                        "count": {
+                          "minimum": 2
+                        }
+                      }
                     }
-                  }
+                  ]
                 }
               }
             ]
@@ -269,14 +280,12 @@
               },
               "logsExpired": {
                 "type": "integer",
-                "minimum": 0,
-                "maximum": 1000
+                "minimum": 0
               },
               "logsTruncated": {
                 "title": "logs the server returned shorter than the log",
                 "type": "integer",
-                "minimum": 0,
-                "maximum": 1000
+                "minimum": 0
               },
               "logsUnavailable": {
                 "title": "logs that could not be read for another reason, by run and job (the job name redacted)",
@@ -548,14 +557,25 @@
                   ]
                 },
                 "then": {
-                  "properties": {
-                    "verdict": {
-                      "enum": [
-                        "new",
-                        "recurring"
-                      ]
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "verdict": {
+                          "const": "new"
+                        }
+                      }
+                    },
+                    {
+                      "properties": {
+                        "verdict": {
+                          "const": "recurring"
+                        },
+                        "count": {
+                          "minimum": 2
+                        }
+                      }
                     }
-                  }
+                  ]
                 }
               }
             ]
@@ -612,14 +632,12 @@
               },
               "logsExpired": {
                 "type": "integer",
-                "minimum": 0,
-                "maximum": 1000
+                "minimum": 0
               },
               "logsTruncated": {
                 "title": "logs the server returned shorter than the log",
                 "type": "integer",
-                "minimum": 0,
-                "maximum": 1000
+                "minimum": 0
               },
               "logsUnavailable": {
                 "title": "logs that could not be read for another reason, by run and job (the job name redacted)",

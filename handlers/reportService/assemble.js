@@ -14,8 +14,8 @@ const HEX = /^[0-9a-f]+$/;
 const TIME = /^\d{4}-\d\d-\d\dT[0-9:.]+(?:Z|[+-]\d\d:\d\d)$/;
 const isSeen = (s) => isObject(s) && typeof s.commit === 'string' && HEX.test(s.commit) && typeof s.runId === 'string' && DIGITS.test(s.runId)
   && typeof s.createdAt === 'string' && TIME.test(s.createdAt);
-// (the pack's window is at most 100)
-const MAX_WINDOW = 100;
+// (the pack's window is at most 300: up to three pages of 100 runs)
+const MAX_WINDOW = 300;
 const isHistory = (h) => h === null || (isObject(h) && Number.isInteger(h.count) && h.count >= 1 && Number.isInteger(h.window) && h.window >= 1 && h.window <= MAX_WINDOW && h.count <= h.window
   && VERDICTS.includes(h.verdict) && isSeen(h.firstSeen) && isSeen(h.lastSeen)
   && Array.isArray(h.runIds) && h.runIds.length === h.count && h.runIds.every((r) => typeof r === 'string' && DIGITS.test(r)) && (h.verdict !== 'new' || h.count === 1)

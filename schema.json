@@ -143,13 +143,13 @@
                   "count": {
                     "type": "integer",
                     "minimum": 1,
-                    "maximum": 100,
+                    "maximum": 300,
                     "title": "at most the window"
                   },
                   "window": {
                     "type": "integer",
                     "minimum": 1,
-                    "maximum": 100
+                    "maximum": 300
                   },
                   "verdict": {
                     "type": "string",
@@ -209,9 +209,9 @@
                     "type": "array",
                     "items": {
                       "type": "string",
-                      "maxLength": 20000
+                      "maxLength": 32
                     },
-                    "maxItems": 100
+                    "maxItems": 300
                   },
                   "earlierAttempt": {
                     "type": "boolean",
@@ -529,13 +529,13 @@
                   "count": {
                     "type": "integer",
                     "minimum": 1,
-                    "maximum": 100,
+                    "maximum": 300,
                     "title": "at most the window"
                   },
                   "window": {
                     "type": "integer",
                     "minimum": 1,
-                    "maximum": 100
+                    "maximum": 300
                   },
                   "verdict": {
                     "type": "string",
@@ -597,7 +597,7 @@
                       "type": "string",
                       "maxLength": 32
                     },
-                    "maxItems": 100
+                    "maxItems": 300
                   },
                   "earlierAttempt": {
                     "type": "boolean",

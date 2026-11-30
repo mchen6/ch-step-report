@@ -114,7 +114,8 @@
                   },
                   "window": {
                     "type": "integer",
-                    "minimum": 1
+                    "minimum": 1,
+                    "maximum": 100
                   },
                   "verdict": {
                     "type": "string",
@@ -180,7 +181,7 @@
                   },
                   "earlierAttempt": {
                     "type": "boolean",
-                    "description": "true when this failure also failed the same way in an earlier attempt of this run (a re-run of failed jobs that failed again): counted once, the run listed once"
+                    "title": "true when this failure also failed the same way in an earlier attempt of this run (a re-run of failed jobs that failed again): counted once, the run listed once"
                   }
                 },
                 "required": [
@@ -206,7 +207,10 @@
                 "then": {
                   "properties": {
                     "verdict": {
-                      "const": "recurring"
+                      "enum": [
+                        "new",
+                        "recurring"
+                      ]
                     }
                   }
                 }
@@ -265,12 +269,14 @@
               },
               "logsExpired": {
                 "type": "integer",
-                "minimum": 0
+                "minimum": 0,
+                "maximum": 1000
               },
               "logsTruncated": {
                 "title": "logs the server returned shorter than the log",
                 "type": "integer",
-                "minimum": 0
+                "minimum": 0,
+                "maximum": 1000
               },
               "logsUnavailable": {
                 "title": "logs that could not be read for another reason, by run and job (the job name redacted)",
@@ -451,7 +457,8 @@
                   },
                   "window": {
                     "type": "integer",
-                    "minimum": 1
+                    "minimum": 1,
+                    "maximum": 100
                   },
                   "verdict": {
                     "type": "string",
@@ -517,7 +524,7 @@
                   },
                   "earlierAttempt": {
                     "type": "boolean",
-                    "description": "true when this failure also failed the same way in an earlier attempt of this run (a re-run of failed jobs that failed again): counted once, the run listed once"
+                    "title": "true when this failure also failed the same way in an earlier attempt of this run (a re-run of failed jobs that failed again): counted once, the run listed once"
                   }
                 },
                 "required": [
@@ -543,7 +550,10 @@
                 "then": {
                   "properties": {
                     "verdict": {
-                      "const": "recurring"
+                      "enum": [
+                        "new",
+                        "recurring"
+                      ]
                     }
                   }
                 }
@@ -602,12 +612,14 @@
               },
               "logsExpired": {
                 "type": "integer",
-                "minimum": 0
+                "minimum": 0,
+                "maximum": 1000
               },
               "logsTruncated": {
                 "title": "logs the server returned shorter than the log",
                 "type": "integer",
-                "minimum": 0
+                "minimum": 0,
+                "maximum": 1000
               },
               "logsUnavailable": {
                 "title": "logs that could not be read for another reason, by run and job (the job name redacted)",

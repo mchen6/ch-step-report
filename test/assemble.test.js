@@ -136,9 +136,10 @@ test('a coverage from before 0.2.0 assembles, with no unavailable logs, rather t
   assert.deepStrictEqual(assembleReport({...f, coverage: old}).coverage.logsUnavailable, []);
 });
 
-// The scenario's cache rebuilds when ch-step-failure-signature's algorithm
-// changed (reviewer, 2026-11-12): the result says so, in coverage and in the
-// summary, so a "new" verdict right after an upgrade is read as such.
+// The scenario's cache rebuilds when the cached history is out of date (the
+// failure signature's algorithm changed, or another cause the scenario
+// finds): the result says so, in coverage and in the summary, so a "new"
+// verdict right after a rebuild is read as such.
 test('a rebuilt history is in coverage and the summary; absent, it is false and silent', () => {
   const f = fixture();
   const rebuilt = assembleReport({...f, coverage: {...f.coverage, historyRebuilt: true}});

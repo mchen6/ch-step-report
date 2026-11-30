@@ -209,7 +209,7 @@
                     "type": "array",
                     "items": {
                       "type": "string",
-                      "maxLength": 20000
+                      "maxLength": 32
                     },
                     "maxItems": 300
                   },

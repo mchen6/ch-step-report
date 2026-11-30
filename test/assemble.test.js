@@ -669,25 +669,25 @@ test('earlierAttempt, with a new or a recurring verdict, is said in the summary;
 
 test('the worst case, every count at its maximum and every clause in, fits the 520 whole: the sentence ends as written', () => {
   // (log counts past 999 are written 999+: the pack's cache hits count too, so they have no maximum)
-  const coverage = {...fixture().coverage, runsListed: 100, logsExpired: 4950, logsTruncated: 4950, logsUnavailable: Array.from({length: 50}, () => ({runId: '1', job: 'j'})), capHit: true, historyRebuilt: true};
+  const coverage = {...fixture().coverage, runsListed: 300, logsExpired: 4950, logsTruncated: 4950, logsUnavailable: Array.from({length: 50}, () => ({runId: '1', job: 'j'})), capHit: true, historyRebuilt: true};
   const failedJobs = Array.from({length: 1000}, (_, i) => ({name: `j${i}`, step: null, firstError: null}));
   const self = {runId: '112', commit: 'f00ba1200000000000000000000000000000000f', createdAt: '2026-11-11T10:00:00Z'};
   for (const history of [{verdict: 'new', count: 1, runIds: ['112'], firstSeen: self, lastSeen: self, earlierAttempt: true},
-    {verdict: 'recurring', count: 100, runIds: Array.from({length: 100}, (_, i) => String(i + 1)), earlierAttempt: true},
-    {verdict: 'flaky', count: 100, runIds: Array.from({length: 100}, (_, i) => String(i + 1))}]) {
-    const worst = assembleReport({...fixture(), coverage, failedJobs, history: {...fixture().history, window: 100, ...history}});
+    {verdict: 'recurring', count: 300, runIds: Array.from({length: 300}, (_, i) => String(i + 1)), earlierAttempt: true},
+    {verdict: 'flaky', count: 300, runIds: Array.from({length: 300}, (_, i) => String(i + 1))}]) {
+    const worst = assembleReport({...fixture(), coverage, failedJobs, history: {...fixture().history, window: 300, ...history}});
     assert.ok(worst.summary.endsWith(`; history rebuilt (the cached history was out of date). ${SUMMARY_NOTE}`) && !worst.summary.includes('\u2026'),
       `${history.verdict} ${worst.summary.length}: ${worst.summary}`);
     // (a new verdict's earlier attempt, where the full clause does not fit: the short one, keeping that a re-run didn't clear it)
-    if (history.verdict === 'new') assert.ok(worst.summary.includes(', of the last 100 runs; a re-run failed the same way; ') && !worst.summary.includes(NEW_EARLIER), worst.summary);
+    if (history.verdict === 'new') assert.ok(worst.summary.includes(', of the last 300 runs; a re-run failed the same way; ') && !worst.summary.includes(NEW_EARLIER), worst.summary);
     assert.ok(worst.summary.includes('; 999+ logs expired, 999+ truncated, 50 unavailable;'), worst.summary);
     // (and it is a shape the handler takes)
     const takes = new (require('ajv/dist/2020'))({allowUnionTypes: true}).compile(require('../schema.json').reportService.assemble.input);
-    assert.ok(takes({...fixture(), coverage, failedJobs, history: {...fixture().history, window: 100, ...history}}), `${history.verdict}: ${JSON.stringify(takes.errors)}`);
+    assert.ok(takes({...fixture(), coverage, failedJobs, history: {...fixture().history, window: 300, ...history}}), `${history.verdict}: ${JSON.stringify(takes.errors)}`);
   }
   // (where it fits, the full clause: the short one only in the worst case)
   const fits = assembleReport({...fixture(), coverage: {...coverage, logsUnavailable: [], historyRebuilt: false}, failedJobs: [],
-    history: {...fixture().history, window: 100, verdict: 'new', count: 1, runIds: ['112'], firstSeen: self, lastSeen: self, earlierAttempt: true}});
+    history: {...fixture().history, window: 300, verdict: 'new', count: 1, runIds: ['112'], firstSeen: self, lastSeen: self, earlierAttempt: true}});
   assert.ok(fits.summary.includes(NEW_EARLIER) && !fits.summary.includes('a re-run failed the same way'), fits.summary);
 });
 

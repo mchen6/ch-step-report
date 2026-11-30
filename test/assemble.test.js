@@ -692,6 +692,12 @@ test('the worst case, every count at its maximum and every clause in, fits the 5
 test('a count past the window is refused by the handler: never "seen 1000 times in the last 100 runs"', async () => {
   const f = fixture();
   await assert.rejects(assemble({...f, history: {...f.history, window: 10, count: 11, runIds: Array.from({length: 11}, (_, i) => String(i + 1))}}), (err) => err.code === 'INPUT_REJECTED');
+  // (the schema refuses a count past 100, the window's most)
+  const takes = new (require('ajv/dist/2020'))({allowUnionTypes: true}).compile(require('../schema.json').reportService.assemble.input);
+  assert.strictEqual(takes({...f, history: {...f.history, window: 100, count: 101, runIds: Array.from({length: 101}, (_, i) => String(i + 1))}}), false);
+  // (the window said is never fewer runs than the count: 40 seen, 12 listed)
+  const said = await assemble({...f, history: {...f.history, window: 100, count: 40, runIds: Array.from({length: 40}, (_, i) => String(i + 1))}, coverage: {...f.coverage, runsListed: 12}});
+  assert.ok(said.output.summary.includes('seen 40 times in the last 40 runs'), said.output.summary);
   // (a log count has no maximum: past 999 the summary writes 999+, the field the number)
   const {output} = await assemble({...f, coverage: {...f.coverage, logsExpired: 4950}});
   assert.strictEqual(output.coverage.logsExpired, 4950);

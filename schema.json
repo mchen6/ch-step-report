@@ -87,6 +87,38 @@
               "additionalProperties": false
             }
           },
+          "passedJobs": {
+            "title": "the run's jobs that passed: the attempt they were read at (or null), how many passed in all, and the first 50 names",
+            "type": "object",
+            "properties": {
+              "attempt": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "names": {
+                "type": "array",
+                "maxItems": 50,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 20000
+                }
+              }
+            },
+            "required": [
+              "attempt",
+              "count",
+              "names"
+            ],
+            "additionalProperties": false
+          },
           "errors": {
             "title": "the few error lines, redacted",
             "type": "array",
@@ -440,6 +472,38 @@
                 }
               }
             ]
+          },
+          "passed_jobs": {
+            "title": "the run's jobs that passed, there only when the caller gave passedJobs: how many passed in all (count), each name once (names, the first 50), and the attempt they were read at. count can exceed the names given: two jobs of one name, a job with no name, or a name the caller dropped. A job skipped, cancelled or still running is in neither list.",
+            "type": "object",
+            "properties": {
+              "attempt": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "names": {
+                "type": "array",
+                "maxItems": 50,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              }
+            },
+            "required": [
+              "attempt",
+              "count",
+              "names"
+            ],
+            "additionalProperties": false
           },
           "errors": {
             "title": "the few error lines, redacted",

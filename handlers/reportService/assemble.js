@@ -2,6 +2,7 @@
 // ch-step-report/reportService.assemble: {run, failedJobs, passedJobs, errors, history,
 // ownerHint, coverage} -> the result with its summary, in a fixed field order.
 const {assembleReport} = require('../../lib/report');
+const hiddenText = require('../../lib/hidden-text');
 
 const INPUT = ['run', 'failedJobs', 'passedJobs', 'errors', 'history', 'ownerHint', 'coverage'];
 const VERDICTS = ['new', 'flaky', 'recurring'];
@@ -231,7 +232,9 @@ const isPassedJobs = (p) => p === undefined || (isObject(p) && Object.keys(p).le
 // Read on the strings as given and again after the cut (bounded): a cut can
 // drop what made a line no address (git@host: cut before its colon).
 const WITHHELD = '(withheld: it holds an e-mail address)';
-const unaddressed = (t) => (typeof t === 'string' && ADDRESS.test(t) ? WITHHELD : t);
+// (and as read with its hidden characters taken out: one inside an address -- ops@example.c<U+200B>om -- would otherwise cut its
+// last label short, and the cleaning below would show it with a space in it)
+const unaddressed = (t) => (typeof t === 'string' && (ADDRESS.test(t) || (hiddenText.ANY_HIDDEN.test(t) && ADDRESS.test(hiddenText.without(t)))) ? WITHHELD : t);
 // (check: unaddressed for the strings as given; after the cut, only the
 // strings it changed, which end in …)
 const cutOnly = (t) => (typeof t === 'string' && t.endsWith('…') ? unaddressed(t) : t);
@@ -246,6 +249,30 @@ function withheld(input, check = unaddressed) {
   if (isObject(input.passedJobs) && Array.isArray(input.passedJobs.names)) out.passedJobs = {...input.passedJobs, names: input.passedJobs.names.map(check)};
   if (isObject(input.coverage) && Array.isArray(input.coverage.logsUnavailable)) {
     out.coverage = {...input.coverage, logsUnavailable: input.coverage.logsUnavailable.map((u) => ({...u, job: check(u.job)}))};
+  }
+  return out;
+}
+// The names the workflow file or git chose -- a job's (failed, passed, the run's own, an unreadable log's), a step's, the
+// workflow's and the branch's -- reach the model without countinghouse's hidden characters (lib/hidden-text.js: each a space,
+// as the runtime cleans a module's text for a client; an emoji sequence, a joiner within a word and a subdivision flag kept
+// whole), so a bidi override, a zero-width space or tag characters in one never reorder or hide what the model reads. A name
+// with nothing visible left is withheld (NO_VISIBLE_NAME). A name with none is unchanged. Done after the address check on the
+// names as given (which also reads them with the hidden characters taken out: unaddressed, above).
+const NO_VISIBLE_NAME = '(withheld: it holds only hidden characters)';
+function visibleName(name) {
+  if (typeof name !== 'string' || !hiddenText.ANY_HIDDEN.test(name)) return name;
+  const out = hiddenText.line(name);
+  return out.trim() === '' ? NO_VISIBLE_NAME : out;
+}
+function visibleNames(input) {
+  const out = {...input};
+  if (isObject(input.run)) {
+    out.run = {...input.run, job: visibleName(input.run.job), step: visibleName(input.run.step), workflow: visibleName(input.run.workflow), branch: visibleName(input.run.branch)};
+  }
+  if (Array.isArray(input.failedJobs)) out.failedJobs = input.failedJobs.map((j) => (isObject(j) ? {...j, name: visibleName(j.name), step: visibleName(j.step)} : j));
+  if (isObject(input.passedJobs) && Array.isArray(input.passedJobs.names)) out.passedJobs = {...input.passedJobs, names: input.passedJobs.names.map(visibleName)};
+  if (isObject(input.coverage) && Array.isArray(input.coverage.logsUnavailable)) {
+    out.coverage = {...input.coverage, logsUnavailable: input.coverage.logsUnavailable.map((u) => (isObject(u) ? {...u, job: visibleName(u.job)} : u))};
   }
   return out;
 }
@@ -320,9 +347,10 @@ module.exports = async (input, ctx) => {
     && isHint(input.ownerHint)
     && isCoverage(input.coverage);
   if (!ok) throw ctx.error('INPUT_REJECTED', 'expected {run, failedJobs?: {name, step, firstError}[], passedJobs?: {attempt, count, names}, errors: string[], history|null, ownerHint|null, coverage with logsTruncated and logsUnavailable} in the triage result\'s shapes');
-  return {output: assembleReport(withheld(bounded(withheld(input)), cutOnly))};
+  return {output: assembleReport(withheld(bounded(visibleNames(withheld(input))), cutOnly))};
 };
 
 module.exports.hasAddress = hasAddress;
 module.exports.WITHHELD = WITHHELD;
+module.exports.NO_VISIBLE_NAME = NO_VISIBLE_NAME;
 module.exports.bounded = bounded;

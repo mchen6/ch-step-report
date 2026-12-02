@@ -782,3 +782,41 @@ test('a history over a window of 300 runs, seen in 250 of them, is taken and sai
   assert.ok(output.summary.includes('seen 250 times in the last 300 runs'), output.summary);
   assert.ok(new Ajv2020({allowUnionTypes: true}).compile(schema.output)(output));
 });
+
+// The names the workflow file or git chose come to this step as given: a bidi override, a zero-width space or tag characters in
+// one would reach the model, reordering or hiding what it reads. Every one the report carries -- a job's (failed or passed, the
+// run's own, an unreadable log's), a step's, the workflow's and the branch's -- loses countinghouse's hidden characters, each a
+// space as the runtime cleans a module's text (lib/hidden-text.js); one with nothing visible left is withheld. A name with none
+// is unchanged, and so is the visible text of one with some (no collapsing, no trim).
+test('names lose the runtime\'s hidden characters, failed and passed jobs alike, steps, workflow and branch too; the rest as given', async () => {
+  const {hiddenClass} = require('countinghouse/lib/conditions-why.json');
+  const HIDDEN = new RegExp(`[${hiddenClass}]`, 'u');
+  const f = fixture();
+  const {output} = await assemble({...f,
+    run: {...f.run, job: 'test\u202e(24)\u202c', step: 'Run\u{e0049}\u{e0067} tests', workflow: 'C\u200bI', branch: 'fix\u2066-x\u2069'},
+    failedJobs: [{name: 'build\u200b-linux', step: 'Run\u202etests', firstError: null}, {name: 'stdio  (windows-latest)', step: null, firstError: null}],
+    passedJobs: {attempt: 1, count: 4, names: ['lint\u{e0041}\u{e0042}', 'e2e  (chrome)\u200b', '\u200b\u200d', 'fam \u{1f468}\u200d\u{1f469}\u200d\u{1f467}']},
+    coverage: {...f.coverage, logsUnavailable: [{runId: '110', job: 'e2e\u0007(chrome)'}]}});
+  assert.strictEqual(output.run.job, 'test (24) ');
+  assert.deepStrictEqual([output.run.step, output.run.workflow, output.run.branch], ['Run   tests', 'C I', 'fix -x ']);
+  assert.deepStrictEqual(output.failed_jobs.map((j) => [j.job, j.step]), [['build -linux', 'Run tests'], ['stdio  (windows-latest)', null]]);
+  // (a double space kept as given; an emoji sequence kept whole, as the runtime keeps it)
+  assert.deepStrictEqual(output.passed_jobs.names, ['lint  ', 'e2e  (chrome) ', handler.NO_VISIBLE_NAME, 'fam \u{1f468}\u200d\u{1f469}\u200d\u{1f467}']);
+  assert.deepStrictEqual(output.coverage.logsUnavailable.map((u) => u.job), ['e2e (chrome)']);
+  const names = [output.run.job, output.run.step, output.run.workflow, output.run.branch, ...output.failed_jobs.flatMap((j) => [j.job, j.step]),
+    ...output.passed_jobs.names.slice(0, 3), ...output.coverage.logsUnavailable.map((u) => u.job)].filter((n) => n != null);
+  assert.ok(names.every((n) => !HIDDEN.test(n)), JSON.stringify(names));
+});
+
+// A hidden character inside an address -- in its last label, its host, before its @ -- never hides it from the check: the text
+// is also read with them taken out, in every field the check reads.
+test('an address with a hidden character in it is withheld, wherever the character is', async () => {
+  const f = fixture();
+  for (const name of ['ops\u200b@example.invalid', 'ops@example.c\u200bom', 'ops@example.\u200bcom', 'ops@exa\u2060mple.c\u00adom']) {
+    const {output} = await assemble({...f, passedJobs: {attempt: 1, count: 1, names: [name]}, errors: [`fail: ${name}`]});
+    assert.deepStrictEqual([output.passed_jobs.names, output.errors], [[handler.WITHHELD], [handler.WITHHELD]], JSON.stringify(name));
+  }
+  // (the control: none hidden, no address -- kept)
+  const {output} = await assemble({...f, passedJobs: {attempt: 1, count: 1, names: ['react@16.8.0']}});
+  assert.deepStrictEqual(output.passed_jobs.names, ['react@16.8.0']);
+});

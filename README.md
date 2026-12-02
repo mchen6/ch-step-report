@@ -9,6 +9,12 @@ Part of the countinghouse client packs. Each package has its own repository. The
 [ch-packs](https://github.com/mchen6/ch-packs) (public); the end-to-end acceptance test, which installs every package
 and calls the tool, runs in [ch-local](https://github.com/mchen6/ch-local)'s CI.
 
+Names from the workflow file or from git (job and step names, the workflow's name, the branch) are cleaned before the model reads them, so text hidden in a name can't reach the model unseen: each character of countinghouse's hidden-character class (the C0 and C1 controls, the line and paragraph separators, the bidi controls, the zero-width and filler characters, the soft hyphen, the variation selectors, the tag characters, a lone surrogate) becomes a space, as the runtime cleans a module's text; an emoji sequence, a joiner within a word and the England, Scotland and Wales flags stay whole. A name of only hidden characters becomes "(withheld: it holds only hidden characters)".
+
+## E-mail addresses
+
+An address is an @ followed by a host with a dot whose last label is letters (any script, two or more, or an IDN's xn--), so a version pin (react@16.8.0) or an IP host is none, a second @ after a URL's user name is one, so is an @ after a redacted address (<email>) in its run, or one whose host is followed by ':' and a non-digit (a password: svc@db:hunter2@x); not addresses: a URL's user name right after a listed scheme's :// (ssh, git, http(s), ftp, sftp, postgres, mysql, mongodb, redis, amqp, ldap, smtp, imap and their secure forms), an @ right after one of ch-step-redact's own tags (<basicAuth>@, <githubToken>@), git's own user before a path or its password prompt (git@host:, git@host's), and an image digest (image@sha256: with 64 hex characters, or @sha512: with 128, also when the cut splits the hex), unless a password follows it.
+
 ## Development
 
 ```

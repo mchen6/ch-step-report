@@ -9,7 +9,7 @@ Part of the countinghouse client packs. Each package has its own repository. The
 [ch-packs](https://github.com/mchen6/ch-packs) (public); the end-to-end acceptance test, which installs every package
 and calls the tool, runs in [ch-local](https://github.com/mchen6/ch-local)'s CI.
 
-Names from the workflow file or from git (job and step names, the workflow's name, the branch) are cleaned before the model reads them, so text hidden in a name can't reach the model unseen: each character of countinghouse's hidden-character class (the C0 and C1 controls, the line and paragraph separators, the bidi controls, the zero-width and filler characters, the soft hyphen, the variation selectors, the tag characters, a lone surrogate) becomes a space, as the runtime cleans a module's text; an emoji sequence, a joiner within a word and the England, Scotland and Wales flags stay whole. A name of only hidden characters becomes "(withheld: it holds only hidden characters)".
+Names from the workflow file or from git (job and step names, the workflow's name, the branch) are cleaned before the model reads them: each character of countinghouse's hidden-character class (the C0 and C1 controls, the line and paragraph separators, the bidi controls, the zero-width and filler characters, the soft hyphen, the variation selectors, the tag characters, a lone surrogate) becomes a space, as the runtime cleans a module's text. Most emoji sequences (not keycaps), a joiner between two letters and the England, Scotland and Wales flags stay whole; a name over 200 characters is cut after that, and the cut can fall inside one of them. A name of only hidden characters becomes "(withheld: it holds only hidden characters)".
 
 ## E-mail addresses
 
